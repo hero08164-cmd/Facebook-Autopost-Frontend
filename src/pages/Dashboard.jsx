@@ -1,4 +1,5 @@
 import { useState } from "react";
+import axios from "axios"; // 🎯 Axios import kiya backend hit karne ke liye
 import FacebookConnect from "../components/FacebookConnect";
 import DriveConnect from "../components/DriveConnect";
 import FolderSelector from "../components/FolderSelector";
@@ -19,8 +20,35 @@ export default function Dashboard() {
   const [activeSection, setActiveSection] = useState("upload");
   const [driveConnected, setDriveConnected] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [isClearing, setIsClearing] = useState(false); // 🎯 Loading state button ke liye
 
   const bumpRefresh = () => setRefreshKey((k) => k + 1);
+
+  // 🎯 Entire Queue Clear karne ka function
+  const handleClearQueue = async () => {
+    const confirmDelete = window.confirm(
+      "⚠ WARNING: Kya aap sach me saari pending videos queue aur Cloudinary se delete karna chahte hain? Naya folder badalne se pehle ye zaroori hai!"
+    );
+
+    if (!confirmDelete) return;
+
+    setIsClearing(true);
+    try {
+      const response = await axios.delete(
+        "https://facebook-autopost-backend.onrender.com/api/videos/clear-queue"
+      );
+
+      if (response.data.success) {
+        alert(response.data.message);
+        bumpRefresh(); // 🎯 Queue component ko instant reload karne ke liye
+      }
+    } catch (error) {
+      console.error("Queue saaf karne me error aaya:", error);
+      alert(error.response?.data?.message || "Queue clear nahi ho payi. Please try again.");
+    } finally {
+      setIsClearing(false);
+    }
+  };
 
   return (
     <div className="app-shell">
@@ -77,8 +105,36 @@ export default function Dashboard() {
 
         {activeSection === "queue" && (
           <>
-            <h1 className="page-title">Queue</h1>
-            <p className="page-desc">Ye videos post hone ka wait kar rahi hain, FIFO order me.</p>
+            {/* 🎯 Header Flexbox banaya taaki title aur button ek line me sahi se set ho jayein */}
+            <div style={{ display: "flex", justifyContent: "between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "10px" }}>
+              <div>
+                <h1 className="page-title" style={{ margin: 0 }}>Queue</h1>
+                <p className="page-desc" style={{ margin: 0 }}>Ye videos post hone ka wait kar rahi hain, FIFO order me.</p>
+              </div>
+              
+              {/* 🎯 Dynamic Delete All Button */}
+              <button
+                onClick={handleClearQueue}
+                disabled={isClearing}
+                style={{
+                  backgroundColor: "#dc2626",
+                  color: "#ffffff",
+                  border: "none",
+                  padding: "10px 16px",
+                  borderRadius: "6px",
+                  cursor: isClearing ? "not-allowed" : "pointer",
+                  fontWeight: "600",
+                  fontSize: "14px",
+                  transition: "background 0.2s ease",
+                  marginLeft: "auto"
+                }}
+                onMouseOver={(e) => !isClearing && (e.target.style.backgroundColor = "#b91c1c")}
+                onMouseOut={(e) => !isClearing && (e.target.style.backgroundColor = "#dc2626")}
+              >
+                {isClearing ? "♻ Clearing Queue..." : "🗑 Clear All Videos"}
+              </button>
+            </div>
+
             <SprocketStrip />
             <PendingQueue refreshKey={refreshKey} />
           </>
